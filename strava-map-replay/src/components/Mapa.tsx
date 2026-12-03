@@ -5,7 +5,12 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
 setWorkerUrl(workerUrl);
 
+function lerp(a: number, b: number, t: number): number {
+    return a + (b - a) * t;
+}
+
 export default function Mapa() {
+    let frameId: number
     const container = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -18,7 +23,6 @@ export default function Mapa() {
             zoom: 12
         });
 
-        let timer: number;
 
         map.on("load", () => {
             const coordinates = [
@@ -56,30 +60,60 @@ export default function Mapa() {
                 }
             });
 
-            let index = 2;
-
             const source = map.getSource("route") as GeoJSONSource;
 
-            timer = window.setInterval(() => {
-                index++;
+            const duration = 500;
+            let start: number | undefined;
+
+            function animate(now: number) {
+                if (start === undefined) start = now;
+
+                const progress = (now - start) / duration;
+                const index = Math.floor(progress);
+                const t = progress - index;
+
+                if (index >= coordinates.length - 1) {
+                    source.setData({
+                        type: "Feature",
+                        properties: {},
+                        geometry: {
+                            type: "LineString",
+                            coordinates: coordinates
+                        }
+                    });
+
+                    return;
+                }
+
+                const a = coordinates[index];
+                const b = coordinates[index + 1];
+
+                const point = [
+                    lerp(a[0], b[0], t),
+                    lerp(a[1], b[1], t)
+                ];
+
                 source.setData({
                     type: "Feature",
                     properties: {},
                     geometry: {
                         type: "LineString",
-                        coordinates: coordinates.slice(0, index)
+                        coordinates: [
+                            ...coordinates.slice(0, index + 1),
+                            point
+                        ]
                     }
                 });
 
-                if (index >= coordinates.length) {
-                    window.clearInterval(timer);
-                }
-            }, 500);
+                frameId = requestAnimationFrame(animate);
+            }
+
+            frameId = requestAnimationFrame(animate);
 
         });
 
         return () => {
-            window.clearInterval(timer);
+            cancelAnimationFrame(frameId)
             map.remove();
         }
     }, []);
