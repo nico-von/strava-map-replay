@@ -3,12 +3,12 @@ import { parseGpx } from "../utils/gpxParser";
 
 export default function Selection() {
 
-    const [gpxParsed, setGpxParsed] = useState<string>('');
+    const [coordinates, setCoordinates] = useState<[number, number][]>([]);
 
     async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
         if (e.target.files && e.target.files.length > 0) {
             // setFile();
-            setGpxParsed(await parseGpx(e.target.files[0]))
+            await parseGpx(e.target.files[0]);
             
         }
     }
