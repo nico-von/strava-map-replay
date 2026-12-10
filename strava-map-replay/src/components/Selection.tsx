@@ -1,15 +1,12 @@
-import { useState } from "react";
 import { parseGpx } from "../utils/gpxParser";
+import type { SelectionProps } from "../utils/types";
 
-export default function Selection() {
+export default function Selection({setCoordinates}: SelectionProps) {
 
-    const [coordinates, setCoordinates] = useState<[number, number][]>([]);
 
     async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
         if (e.target.files && e.target.files.length > 0) {
-            // setFile();
-            await parseGpx(e.target.files[0]);
-            
+            setCoordinates(await parseGpx(e.target.files[0]));
         }
     }
 
