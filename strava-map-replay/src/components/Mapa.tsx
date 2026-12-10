@@ -12,7 +12,7 @@ function lerp(a: number, b: number, t: number): number {
 
 function calculateBearing(dx: number, dy: number): number {
     const angle = Math.atan2(dx, dy);
-    const bearing = angle * (180/ Math.PI);
+    const bearing = angle * (180 / Math.PI);
     return bearing;
 }
 
@@ -20,16 +20,17 @@ function calculateBearing(dx: number, dy: number): number {
 function calculateDifference(targetBearing: number, currentBearing: number) {
     let difference = targetBearing - currentBearing;
 
-    if(difference > 180)
+    if (difference > 180)
         difference -= 360;
 
-    if(difference < -180)
+    if (difference < -180)
         difference += 360;
 
     return difference;
 }
 
-export default function Mapa({coordinates}: MapaProps) {
+export default function Mapa({ coordinates }: MapaProps) {
+    const totalDuration = 10 * 1000; //secs * milliseconds in a second
     let frameId: number
     const container = useRef<HTMLDivElement>(null);
 
@@ -40,7 +41,7 @@ export default function Mapa({coordinates}: MapaProps) {
             container: container.current,
             style: "https://tiles.openfreemap.org/styles/bright",
             center: [-77.0214, 38.897],
-            zoom: 12
+            zoom: 1
         });
 
 
@@ -70,15 +71,16 @@ export default function Mapa({coordinates}: MapaProps) {
             const source = map.getSource("route") as GeoJSONSource;
             let currentBearing = 0;
 
-            const duration = 500;
+            const duration = totalDuration / (coordinates.length - 1);
             let start: number | undefined;
 
             function animate(now: number) {
                 if (start === undefined) start = now;
 
-                const progress = (now - start) / duration;
-                const index = Math.floor(progress);
-                const t = progress - index;
+                const progress = (now - start) / totalDuration;
+                const rawIndex =  progress * (coordinates.length - 1);
+                const index = Math.floor(rawIndex);
+                const t = rawIndex - index;
 
                 if (index >= coordinates.length - 1) {
                     source.setData({
@@ -102,14 +104,14 @@ export default function Mapa({coordinates}: MapaProps) {
                 ];
 
                 const dx = b[0] - a[0];
-                const dy  = b[1] - a[1];
+                const dy = b[1] - a[1];
 
                 const targetBearing = calculateBearing(dx, dy);
                 currentBearing += calculateDifference(targetBearing, currentBearing) * 0.003;
 
                 map.jumpTo({
                     center: [point[0], point[1]],
-                    zoom: 13,
+                    zoom: 9,
                     bearing: currentBearing,
                     pitch: 45,
                 })
