@@ -36,7 +36,7 @@ function extendBounds(llb: LngLatBounds, coordinates: Coordinates[]) {
 }
 
 export default function Mapa({ coordinates }: MapaProps) {
-    const totalDuration = 5 * 1000; //secs * milliseconds in a second
+    const totalDuration = 10 * 1000; //secs * milliseconds in a second
     let frameId: number
     const container = useRef<HTMLDivElement>(null);
     let llb = new LngLatBounds();
@@ -109,6 +109,8 @@ export default function Mapa({ coordinates }: MapaProps) {
                         }
                     });
 
+                    map.easeTo({ zoom: 15, center: marker.getLngLat() })
+
                     return;
                 }
 
@@ -151,6 +153,7 @@ export default function Mapa({ coordinates }: MapaProps) {
 
             frameId = requestAnimationFrame(animate);
         })
+
 
         return () => {
             cancelAnimationFrame(frameId)
