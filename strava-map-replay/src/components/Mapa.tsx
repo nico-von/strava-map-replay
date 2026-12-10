@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { GeoJSONSource, Map, setWorkerUrl } from 'maplibre-gl';
-import type { MapaProps } from "../utils/types";
+import { GeoJSONSource, LngLatBounds, Map, Marker, setWorkerUrl } from 'maplibre-gl';
+import type { MapaProps, Coordinates } from "../utils/types";
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
@@ -29,10 +29,19 @@ function calculateDifference(targetBearing: number, currentBearing: number) {
     return difference;
 }
 
+function extendBounds(llb: LngLatBounds, coordinates: Coordinates[]) {
+    for (let i = 0; i < coordinates.length - 1; i++) {
+        llb.extend(coordinates[i]);
+    }
+}
+
 export default function Mapa({ coordinates }: MapaProps) {
-    const totalDuration = 10 * 1000; //secs * milliseconds in a second
+    const totalDuration = 5 * 1000; //secs * milliseconds in a second
     let frameId: number
     const container = useRef<HTMLDivElement>(null);
+    let llb = new LngLatBounds();
+    extendBounds(llb, coordinates);
+
 
     useEffect(() => {
         if (!container.current) return;
@@ -40,10 +49,12 @@ export default function Mapa({ coordinates }: MapaProps) {
         const map = new Map({
             container: container.current,
             style: "https://tiles.openfreemap.org/styles/bright",
-            center: [-77.0214, 38.897],
-            zoom: 1
         });
 
+
+        let marker = new Marker()
+            .setLngLat([coordinates[0][0], coordinates[0][1]])
+            .addTo(map);
 
         map.on("load", () => {
             map.addSource("route", {
@@ -68,17 +79,23 @@ export default function Mapa({ coordinates }: MapaProps) {
                 }
             });
 
+            let cameraOptions = map.cameraForBounds(llb, { padding: { top: 25, bottom: 25, left: 15, right: 5 } });
+            if (cameraOptions) {
+                map.jumpTo(cameraOptions);
+            }
+
+        });
+
+        map.once("idle", () => {
+
+            let start: number | undefined;
             const source = map.getSource("route") as GeoJSONSource;
             let currentBearing = 0;
-
-            const duration = totalDuration / (coordinates.length - 1);
-            let start: number | undefined;
-
             function animate(now: number) {
                 if (start === undefined) start = now;
 
                 const progress = (now - start) / totalDuration;
-                const rawIndex =  progress * (coordinates.length - 1);
+                const rawIndex = progress * (coordinates.length - 1); //calculate index via progress
                 const index = Math.floor(rawIndex);
                 const t = rawIndex - index;
 
@@ -109,9 +126,10 @@ export default function Mapa({ coordinates }: MapaProps) {
                 const targetBearing = calculateBearing(dx, dy);
                 currentBearing += calculateDifference(targetBearing, currentBearing) * 0.003;
 
+                marker.setLngLat([point[0], point[1]])
+
                 map.jumpTo({
-                    center: [point[0], point[1]],
-                    zoom: 9,
+                    //     // center: [point[0], point[1]],//[coordinates[coordinates.length / 2][0], coordinates[coordinates.length / 2][1]],//if moves with map[point[0], point[1]],
                     bearing: currentBearing,
                     pitch: 45,
                 })
@@ -132,8 +150,7 @@ export default function Mapa({ coordinates }: MapaProps) {
             }
 
             frameId = requestAnimationFrame(animate);
-
-        });
+        })
 
         return () => {
             cancelAnimationFrame(frameId)
