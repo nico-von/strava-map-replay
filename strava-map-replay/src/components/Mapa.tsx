@@ -3,6 +3,7 @@ import { GeoJSONSource, LngLatBounds, Map, Marker, setWorkerUrl } from 'maplibre
 import type { MapaProps, Coordinates } from "../utils/types";
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { MapVideoEncoder } from "../utils/videoEncoder";
 
 setWorkerUrl(workerUrl);
 
@@ -46,16 +47,23 @@ export default function Mapa({ coordinates }: MapaProps) {
     useEffect(() => {
         if (!container.current) return;
 
+        const videoEncoder = new MapVideoEncoder(30, window.innerWidth, window.innerHeight);
+        
+
         const map = new Map({
             container: container.current,
             style: "https://tiles.openfreemap.org/styles/bright",
         });
 
+        videoEncoder.setMapCanvas(map.getCanvas());
 
         let marker = new Marker()
             .setLngLat([coordinates[0][0], coordinates[0][1]])
             .addTo(map);
 
+        map.on("render", async() => {
+            await videoEncoder.encodeFramesToVideo();
+        })
         map.on("load", () => {
             map.addSource("route", {
                 type: "geojson",
@@ -86,8 +94,8 @@ export default function Mapa({ coordinates }: MapaProps) {
 
         });
 
-        map.once("idle", () => {
-
+        map.once("idle", async() => {
+            await videoEncoder.start();
             let start: number | undefined;
             const source = map.getSource("route") as GeoJSONSource;
             let currentBearing = 0;
@@ -109,8 +117,11 @@ export default function Mapa({ coordinates }: MapaProps) {
                         }
                     });
 
-                    map.easeTo({ zoom: 15, center: marker.getLngLat() })
+                    map.once("moveend", async () => {
+                        await videoEncoder.finishEncoding();
+                    })
 
+                    map.easeTo({ zoom: 15, center: marker.getLngLat() })
                     return;
                 }
 
@@ -153,6 +164,7 @@ export default function Mapa({ coordinates }: MapaProps) {
 
             frameId = requestAnimationFrame(animate);
         })
+
 
 
         return () => {
