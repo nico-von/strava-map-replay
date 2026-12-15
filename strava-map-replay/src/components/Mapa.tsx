@@ -4,6 +4,7 @@ import type { MapaProps, Coordinates } from "../utils/types";
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { MapVideoEncoder } from "../utils/videoEncoder";
+import CanvasComposer from "../utils/canvasComposer";
 
 setWorkerUrl(workerUrl);
 
@@ -31,7 +32,7 @@ function calculateDifference(targetBearing: number, currentBearing: number) {
 }
 
 function extendBounds(llb: LngLatBounds, coordinates: Coordinates[]) {
-    for (let i = 0; i < coordinates.length - 1; i++) {
+    for (let i = 0; i < coordinates.length; i++) {
         llb.extend(coordinates[i]);
     }
 }
@@ -47,22 +48,23 @@ export default function Mapa({ coordinates }: MapaProps) {
     useEffect(() => {
         if (!container.current) return;
 
-        const videoEncoder = new MapVideoEncoder(30, window.innerWidth, window.innerHeight);
-        
-
         const map = new Map({
             container: container.current,
             style: "https://tiles.openfreemap.org/styles/bright",
         });
+        const mapCanvas = map.getCanvas();
+        const videoEncoder = new MapVideoEncoder(30, mapCanvas.width, mapCanvas.height);
+        const canvasComposer = new CanvasComposer();
 
-        videoEncoder.setMapCanvas(map.getCanvas());
+        canvasComposer.setupRenderCanvas(mapCanvas);
 
         let marker = new Marker()
             .setLngLat([coordinates[0][0], coordinates[0][1]])
             .addTo(map);
 
-        map.on("render", async() => {
-            await videoEncoder.encodeFramesToVideo();
+        map.on("render", async () => {
+            canvasComposer.drawToCtx();
+            await videoEncoder.encodeFramesToVideo(canvasComposer.renderingCanvas);
         })
         map.on("load", () => {
             map.addSource("route", {
@@ -94,7 +96,7 @@ export default function Mapa({ coordinates }: MapaProps) {
 
         });
 
-        map.once("idle", async() => {
+        map.once("idle", async () => {
             await videoEncoder.start();
             let start: number | undefined;
             const source = map.getSource("route") as GeoJSONSource;
@@ -120,7 +122,7 @@ export default function Mapa({ coordinates }: MapaProps) {
                     map.once("moveend", async () => {
                         await videoEncoder.finishEncoding();
                     })
-
+                    marker.setLngLat(coordinates[coordinates.length - 1]);
                     map.easeTo({ zoom: 15, center: marker.getLngLat() })
                     return;
                 }

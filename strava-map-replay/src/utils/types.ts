@@ -12,7 +12,3 @@ export type MapaProps = {
     coordinates: Coordinates[]
 }
 
-export type RenderingCanvas = {
-    canvas: HTMLCanvasElement,
-    canvasCtx: CanvasRenderingContext2D | null
-}

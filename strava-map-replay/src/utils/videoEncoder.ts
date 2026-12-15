@@ -5,7 +5,6 @@ import {
     EncodedVideoPacketSource,
     EncodedPacket
 } from "mediabunny";
-import type { RenderingCanvas } from "./types";
 
 
 function getOutputObj(videoSource: EncodedVideoPacketSource, fps: number) {
@@ -34,12 +33,6 @@ function getVideoEncoder(pendingWrites: Promise<void>[], videoSource: EncodedVid
     })
 }
 
-function getRenderingCanvas(width: number, height: number): RenderingCanvas {
-    const compCanvas = document.createElement("canvas");
-    compCanvas.height = height; //1080;
-    compCanvas.width = width; //1920;
-    return { canvas: compCanvas, canvasCtx: compCanvas.getContext("2d") };
-}
 
 export class MapVideoEncoder {
     private fps: number;
@@ -47,18 +40,15 @@ export class MapVideoEncoder {
     private height: number;
     private videoSource = new EncodedVideoPacketSource("avc");
     private pendingWrites: Promise<void>[] = [];
-    private renderingCanvas: RenderingCanvas;
     private output: Output<Mp4OutputFormat, BufferTarget>;
     private encoder = getVideoEncoder(this.pendingWrites, this.videoSource);
     private isRecording = false;
     private frameIndex = 0;
-    private mapCanvas?: HTMLCanvasElement;
 
     constructor(fps: number, width: number, height: number) {
         this.fps = fps;
         this.width = width;
         this.height = height;
-        this.renderingCanvas = getRenderingCanvas(this.width, this.height);
         this.output = getOutputObj(this.videoSource, this.fps);
         this.init();
     }
@@ -79,40 +69,18 @@ export class MapVideoEncoder {
         this.isRecording = true;
     }
 
-    public setMapCanvas(canvas: HTMLCanvasElement): void {
-        this.mapCanvas = canvas;
-    }
 
-    public async encodeFramesToVideo() {
+    public async encodeFramesToVideo(canvas: HTMLCanvasElement) {
         if (!this.isRecording) return;
-        if (!this.mapCanvas) {
-            return;
-        }
+        const frame = new VideoFrame(canvas, {
+            timestamp: Math.round(this.frameIndex * 1_000_000 / this.fps)
+        })
+        this.encoder.encode(frame);
+        frame.close();
+        this.frameIndex++;
 
-        const { canvasCtx, canvas } = this.renderingCanvas;
-
-        if (canvasCtx) {
-            canvasCtx.drawImage(
-                this.mapCanvas,
-                0,
-                0,
-                this.width,
-                this.height
-            )
-
-            canvasCtx.font = "40px Arial";
-            canvasCtx.fillStyle = "red";
-            canvasCtx.fillText("test", 100, 100);
-
-            const frame = new VideoFrame(canvas, {
-                timestamp: Math.round(this.frameIndex * 1_000_000 / this.fps)
-            })
-            this.encoder.encode(frame);
-            frame.close();
-            this.frameIndex++;
-
-        }
     }
+
 
     public async finishEncoding() {
         this.isRecording = false;
